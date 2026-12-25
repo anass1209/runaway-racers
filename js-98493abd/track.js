@@ -1,5 +1,6 @@
 // Turns the control points of a course into a road sampled every metre. No graphics here.
 const MAX_BANK = 0.26;
+const FLIGHT_ROOM = 48;
 
 const catmull = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -35,6 +36,7 @@ export function buildTrack(course) {
     },
     nearest: (x, z) => nearest(samples, x, z),
     ground: (x, z) => groundHeight(city, x, z),
+    isUnderFlight: (x, z, room = FLIGHT_ROOM) => course.shortcuts.some(({ from, to }) => distanceToLine(at(from), at(to), { x, z }) < room),
   };
 }
 
@@ -87,6 +89,12 @@ function blend(a, b, t) {
   const mixed = {};
   for (const key in a) mixed[key] = a[key] + (b[key] - a[key]) * t;
   return mixed;
+}
+
+function distanceToLine(a, b, { x, z }) {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+  return Math.hypot(a.x + dx * t - x, a.z + dz * t - z);
 }
 
 function nearest(samples, x, z) {

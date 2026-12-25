@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const POOL = 260;
 const CONFETTI = ['#e5483b', '#ffd23f', '#2a63c9', '#3fa66a', '#ffffff', '#f07aa2'];
+const DUST = { street: '#e9e1d4', viaduct: '#e9e1d4', pier: '#e8c48d', lane: '#ffffff', trestle: '#ffffff', ice: '#ffffff' };
+const DEBRIS = { hay: { color: '#e6bb55', flat: 0.25 }, logs: { color: '#a8703f', flat: 0.4 }, snowman: { color: '#ffffff', flat: 0.9 } };
 const random = (low, high) => low + (high - low) * Math.random();
 
 export function createEffects(scene, camera) {
@@ -28,12 +30,14 @@ export function createEffects(scene, camera) {
 
   const burst = (origin, count, make) => { for (let i = 0; i < count; i++) emit(origin, make()); };
   const upwards = (spread, rise) => [random(-spread, spread), random(rise * 0.3, rise), random(-spread, spread)];
-  const dustColor = { street: '#e9e1d4', viaduct: '#e9e1d4', pier: '#e8c48d' };
 
   return {
-    dust: (origin, kind, count = 1) => burst(origin, count, () => ({ color: dustColor[kind], speed: upwards(1.4, 1.5), size: random(0.07, 0.17), span: random(0.25, 0.45), flat: 0.7 })),
+    dust: (origin, kind, count = 1) => burst(origin, count, () => ({ color: DUST[kind], speed: upwards(1.4, 1.5), size: random(0.07, 0.17), span: random(0.25, 0.45), flat: 0.7 })),
     puff: (origin) => burst(origin, 16, () => ({ color: '#ffffff', speed: upwards(5, 5), size: random(0.4, 0.8), span: random(0.5, 0.8) })),
-    straw: (origin) => burst(origin, 16, () => ({ color: '#e6bb55', speed: upwards(8, 9), size: random(0.1, 0.26), span: random(0.5, 0.9), weight: 16, flat: 0.25 })),
+    debris: (origin, kind) => {
+      const pieces = DEBRIS[kind];
+      if (pieces) burst(origin, 16, () => ({ ...pieces, speed: upwards(8, 9), size: random(0.1, 0.26), span: random(0.5, 0.9), weight: 16 }));
+    },
     sparks: (origin) => burst(origin, 7, () => ({ color: '#ffd23f', speed: upwards(7, 7), size: random(0.07, 0.13), span: random(0.25, 0.45), weight: 18 })),
     coin: (origin) => burst(origin, 6, () => ({ color: '#ffe27a', speed: upwards(4, 6), size: random(0.05, 0.1), span: 0.35, weight: 9 })),
     bubble: (origin) => emit(origin, { color: '#ffffff', speed: upwards(1, 1.6), size: random(0.08, 0.2), span: random(0.6, 1.1) }),

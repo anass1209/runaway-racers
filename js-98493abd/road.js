@@ -6,26 +6,37 @@ const ROAD_EDGE = 8.6;
 const SIDEWALK = 13.4;
 const TILE = ROAD_EDGE * 2;
 const BLOCK = 3;
-const BARRIER_COLORS = {
-  street: ['#e5483b', '#fffaf0'], viaduct: ['#1f8f9c', '#fffaf0'], pier: ['#2a63c9', '#fffaf0'],
+// How each kind of ground is painted, the colours of its barriers, and what it looks like beside a street.
+const GROUNDS = {
+  street: { paint: paintAsphalt, barriers: ['#e5483b', '#fffaf0'], sidewalk: paintPaving },
+  viaduct: { paint: paintConcrete, barriers: ['#1f8f9c', '#fffaf0'] },
+  pier: { paint: paintPlanks, barriers: ['#2a63c9', '#fffaf0'] },
+  lane: { paint: paintCobbles, barriers: ['#e5483b', '#fffaf0'], sidewalk: paintSnow },
+  trestle: { paint: paintTimber, barriers: ['#f07f2e', '#fffaf0'] },
+  ice: { paint: paintIce, barriers: ['#2a63c9', '#fffaf0'] },
 };
+const LYING_ACROSS = ['hay', 'logs'];
+
+export const hasSidewalk = (kind) => Boolean(GROUNDS[kind].sidewalk);
 
 export function buildRoad(scene, track, batch) {
-  const surfaces = {
-    street: canvasMaterial(paintAsphalt), viaduct: canvasMaterial(paintConcrete), pier: canvasMaterial(paintPlanks),
+  const surfaces = new Map();
+  const surface = (paint) => {
+    if (!surfaces.has(paint)) surfaces.set(paint, canvasMaterial(paint));
+    return surfaces.get(paint);
   };
-  const sidewalk = canvasMaterial(paintPaving);
   const side = new THREE.MeshLambertMaterial({ color: '#cbbfa9' });
   for (const { from, to, kind } of stretches(track)) {
+    const { paint, sidewalk } = GROUNDS[kind];
     const add = (strip, material) => {
       const mesh = new THREE.Mesh(ribbon(track, { from, to, ...strip }), material);
       mesh.receiveShadow = true;
       mesh.castShadow = strip.casts ?? false;
       scene.add(mesh);
     };
-    add({ profile: [[-ROAD_EDGE, 0], [ROAD_EDGE, 0]], casts: true }, surfaces[kind]);
-    if (kind === 'street') {
-      for (const s of [-1, 1]) add({ profile: order(s, [[s * ROAD_EDGE, 0], [s * ROAD_EDGE, 0.16], [s * SIDEWALK, 0.16], [s * SIDEWALK, -4]]) }, sidewalk);
+    add({ profile: [[-ROAD_EDGE, 0], [ROAD_EDGE, 0]], casts: true }, surface(paint));
+    if (sidewalk) {
+      for (const s of [-1, 1]) add({ profile: order(s, [[s * ROAD_EDGE, 0], [s * ROAD_EDGE, 0.16], [s * SIDEWALK, 0.16], [s * SIDEWALK, -4]]) }, surface(sidewalk));
     } else {
       add({ profile: [[ROAD_EDGE, 0], [ROAD_EDGE + 0.5, 0], [ROAD_EDGE + 0.5, -1.5], [-ROAD_EDGE - 0.5, -1.5], [-ROAD_EDGE - 0.5, 0], [-ROAD_EDGE, 0]], casts: true }, side);
     }
@@ -75,7 +86,7 @@ function ribbon(track, { from, to, profile }) {
 function placeBarriers(track, batch) {
   for (let s = 1.5; s < track.length; s += BLOCK) {
     if (!track.hasRoad(s - 2) || !track.hasRoad(s + 2)) continue;
-    const colors = BARRIER_COLORS[track.zoneAt(s).kind];
+    const colors = GROUNDS[track.zoneAt(s).kind].barriers;
     for (const side of [-1, 1]) {
       if (track.isOpen(s, side)) continue;
       const block = placed(track.place(s, side * (ROAD_EDGE - 0.35)), -track.at(s).heading);
@@ -97,7 +108,7 @@ function placeCourseParts(track, batch) {
 }
 
 // Lies flat on the slope of the road.
-function tilted(track, s, x) {
+export function tilted(track, s, x) {
   const road = track.at(s);
   const turn = new THREE.Euler(Math.atan(road.slope), -road.heading, -Math.atan(road.bank), 'YXZ');
   const { x: px, y, z } = track.place(s, x, 0.02);
@@ -121,13 +132,13 @@ export function createCoins(scene, pieces, coins) {
   };
 }
 
-// Cones, hay and tyres stand on the road until somebody sends them flying.
+// Cones, hay, snowmen and the like stand on the road until somebody sends them flying.
 export function createObstacles(scene, pieces, { obstacles, track }) {
   const standing = new Map(obstacles.map((obstacle) => {
     const mesh = new THREE.Mesh(pieces.get(obstacle.kind), painted);
     const { x, y, z } = track.place(obstacle.s, obstacle.x);
     mesh.position.set(x, y, z);
-    mesh.rotation.y = -track.at(obstacle.s).heading + (obstacle.kind === 'hay' ? Math.PI / 2 : 0);
+    mesh.rotation.y = -track.at(obstacle.s).heading + (LYING_ACROSS.includes(obstacle.kind) ? Math.PI / 2 : 0);
     mesh.castShadow = true;
     scene.add(mesh);
     return [obstacle, { mesh, flight: null }];
@@ -206,13 +217,21 @@ function paintConcrete(pen, metre) {
 }
 
 function paintPlanks(pen) {
-  const tones = ['#d6a465', '#cb9757', '#dfb073', '#c89050', '#d9a96b'];
+  layPlanks(pen, ['#d6a465', '#cb9757', '#dfb073', '#c89050', '#d9a96b'], '#a87842');
+}
+
+function paintTimber(pen, metre) {
+  layPlanks(pen, ['#b07a4c', '#a57044', '#b98556', '#a06b40', '#b38052'], '#7d5231');
+  driftSnow(pen, metre, 1.5);
+}
+
+function layPlanks(pen, tones, gap) {
   const rows = 24;
   const height = 512 / rows;
   for (let row = 0; row < rows; row++) {
     pen.fillStyle = tones[(row * 7) % 5];
     pen.fillRect(0, row * height, 512, height);
-    pen.fillStyle = '#a87842';
+    pen.fillStyle = gap;
     pen.fillRect(0, row * height, 512, 1.6);
     pen.fillRect(((row * 173) % 512), row * height, 2, height);
   }
@@ -226,4 +245,55 @@ function paintPaving(pen, metre) {
     pen.fillRect(0, line * metre, 512, 2);
     pen.fillRect(line * metre, 0, 2, 512);
   }
+}
+
+function paintCobbles(pen, metre) {
+  fill(pen, '#8b8794');
+  const tones = ['#a5a0aa', '#9a95a1', '#afaab2', '#a29ba0'];
+  const [rows, columns] = [32, 22];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      pen.fillStyle = tones[(row * 5 + column * 3 + ((row * column) % 3)) % 4];
+      pen.fillRect(((column + (row % 2) / 2) * 512) / columns + 1, (row * 512) / rows + 1, 512 / columns - 2.4, 512 / rows - 2.4);
+    }
+  }
+  driftSnow(pen, metre, 2.1);
+}
+
+// Snow blown against both edges of the road.
+function driftSnow(pen, metre, width) {
+  pen.fillStyle = '#eef4fb';
+  for (const side of [0, 1]) {
+    pen.beginPath();
+    pen.moveTo(side * 512, 0);
+    for (let y = 0; y <= 512; y += 4) {
+      const wave = Math.sin((y / 512) * Math.PI * 4 + side * 2) * 0.35 + Math.sin((y / 512) * Math.PI * 10 + side) * 0.18;
+      const reach = (width + wave) * metre;
+      pen.lineTo(side ? 512 - reach : reach, y);
+    }
+    pen.lineTo(side * 512, 512);
+    pen.fill();
+  }
+}
+
+function paintIce(pen, metre) {
+  fill(pen, '#b4e0f3');
+  speckle(pen, ['#c4e8f7', '#a6d6ec'], 500);
+  pen.strokeStyle = '#e4f6fd';
+  pen.lineWidth = 1.6;
+  for (let i = 0; i < 46; i++) {
+    const [x, y] = [Math.random() * 512, Math.random() * 512];
+    pen.beginPath();
+    pen.moveTo(x, y);
+    pen.lineTo(x + (Math.random() - 0.5) * 40, y + 30 + Math.random() * 90);
+    pen.stroke();
+  }
+  driftSnow(pen, metre, 1.2);
+}
+
+function paintSnow(pen) {
+  fill(pen, '#e9f0f8');
+  speckle(pen, ['#dfe8f3', '#f5f9fd'], 900);
+  pen.fillStyle = '#d3deeb';
+  for (let i = 0; i < 34; i++) pen.fillRect(Math.random() * 512, Math.random() * 512, 5, 9);
 }

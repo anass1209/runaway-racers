@@ -6,7 +6,7 @@
 <title>Runaway Racers</title>
 <script src="https://www.youtube.com/game_api/v1"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-2f0502a0.css">
 </head>
 <body>
 <canvas id="stage"></canvas>
@@ -17,13 +17,23 @@
   </section>
   <section id="lobby" hidden>
     <h1><span>Runaway</span><span>Racers</span></h1>
+    <div class="purse"><i class="coin"></i><span id="purse"></span></div>
     <div class="garage">
       <div class="picker">
-        <button id="previous" class="arrow" aria-label="Previous vehicle"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+        <button id="previous-ride" class="arrow" aria-label="Previous vehicle"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
         <p><strong id="ride"></strong><span id="driver"></span></p>
-        <button id="next" class="arrow" aria-label="Next vehicle"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        <button id="next-ride" class="arrow" aria-label="Next vehicle"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="picker">
+        <button id="previous-course" class="arrow" aria-label="Previous course"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+        <p><strong id="course"></strong><span id="best"></span></p>
+        <button id="next-course" class="arrow" aria-label="Next course"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
       </div>
       <button id="race" class="go">Race</button>
+      <div class="events">
+        <button id="cup" class="event"></button>
+        <button id="daily" class="event"></button>
+      </div>
     </div>
   </section>
   <section id="hud" hidden>
@@ -36,12 +46,14 @@
     <div class="card">
       <div id="final"></div>
       <p id="verdict"></p>
-      <div class="purse"><i class="coin"></i><span id="earned"></span></div>
-      <button id="again" class="go">Race again</button>
+      <ol id="table" hidden></ol>
+      <ul id="earned"></ul>
+      <button id="double" class="event" hidden></button>
+      <button id="next" class="go">Continue</button>
     </div>
   </section>
   <div id="callout" role="status" hidden></div>
 </div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js-98493abd/main.js"></script>
 </body>
 </html>

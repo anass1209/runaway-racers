@@ -1,9 +1,7 @@
 // Renderer, light and camera.
 import * as THREE from 'three';
 import { SIGHT } from './models.js';
-import { HAZE } from './scenery.js';
 
-const SUN = new THREE.Vector3(0.5, 0.95, 0.42).normalize();
 const PORTRAIT_LIGHT = new THREE.Vector3(-0.55, 0.8, -0.75).normalize();
 const SHADOW_REACH = 46;
 const NARROW = 0.46;
@@ -16,9 +14,10 @@ export function createStage(canvas) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HAZE, 150, SIGHT * 1.12);
+  scene.fog = new THREE.Fog('#ffffff', 150, SIGHT * 1.12);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.5, 4200);
-  const sun = createSun(scene);
+  const { sun, ambient, headlight } = createLights(scene);
+  const sunWay = new THREE.Vector3(0, 1, 0);
   const pace = { ratio: Math.min(window.devicePixelRatio, 2), frames: 0, seconds: 0 };
   const view = { position: new THREE.Vector3(), target: new THREE.Vector3(), heading: 0, zoom: 0, shake: 0, wide: false };
 
@@ -33,7 +32,7 @@ export function createStage(canvas) {
   window.addEventListener('resize', resize);
   resize();
 
-  function look(from, at, light = SUN) {
+  function look(from, at, light = sunWay) {
     camera.position.copy(from);
     camera.lookAt(at);
     sun.position.copy(at).addScaledVector(light, 90);
@@ -42,6 +41,17 @@ export function createStage(canvas) {
 
   return {
     renderer, scene, camera,
+    setMood(mood) {
+      scene.fog.color.set(mood.haze);
+      const [above, below, strength] = mood.ambient;
+      ambient.color.set(above);
+      ambient.groundColor.set(below);
+      ambient.intensity = strength;
+      sun.color.set(mood.sun[0]);
+      sun.intensity = mood.sun[1];
+      sunWay.set(...mood.sunWay).normalize();
+      headlight.visible = mood.headlight ?? false;
+    },
     // Slow phones get a slightly softer picture instead of a jerky race.
     watchPace(dt) {
       pace.frames += 1;
@@ -70,6 +80,8 @@ export function createStage(canvas) {
       view.position.z = wanted.z;
       view.position.y = ease(view.position.y, wanted.y, 9 * speed, dt);
       view.target.set(x + forwardX * 9, ease(view.target.y, y + 1.1, 10 * speed, dt), z + forwardZ * 9);
+      headlight.position.set(x, y + 2.4, z);
+      headlight.target.position.set(x + forwardX * 17, y - 1, z + forwardZ * 17);
       const jolt = view.shake * 0.35;
       const from = view.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * jolt, (Math.random() - 0.5) * jolt, 0));
       camera.fov = (view.wide ? 56 : 66) + view.zoom * 11;
@@ -86,20 +98,21 @@ export function createStage(canvas) {
       const from = new THREE.Vector3(center.x + Math.sin(turn) * distance, center.y + height, center.z + Math.cos(turn) * distance);
       view.position.copy(from);
       view.target.copy(at);
-      look(from, at, portrait ? PORTRAIT_LIGHT : SUN);
+      look(from, at, portrait ? PORTRAIT_LIGHT : sunWay);
     },
     render: () => renderer.render(scene, camera),
   };
 }
 
-function createSun(scene) {
-  scene.add(new THREE.HemisphereLight('#d9ecff', '#c9a98a', 1.75));
-  const sun = new THREE.DirectionalLight('#fff0d2', 2.55);
+function createLights(scene) {
+  const ambient = new THREE.HemisphereLight();
+  const sun = new THREE.DirectionalLight();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, near: 1, far: 190 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
-  scene.add(sun, sun.target);
-  return sun;
+  const headlight = new THREE.SpotLight('#ffe2a8', 300, 70, 0.42, 0.7, 1.5);
+  scene.add(ambient, sun, sun.target, headlight, headlight.target);
+  return { sun, ambient, headlight };
 }
